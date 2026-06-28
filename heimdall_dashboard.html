@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heimdall — Security Operations Center</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #050810;
+  --surface:  #0a0f1e;
+  --panel:    #0e1428;
+  --border:   #1a2440;
+  --border2:  #243060;
+  --text:     #e8eeff;
+  --muted:    #6b7ca8;
+  --dim:      #3a4870;
+  --accent:   #3b82f6;
+  --accent2:  #60a5fa;
+  --green:    #22c55e;
+  --green2:   #4ade80;
+  --amber:    #f59e0b;
+  --amber2:   #fbbf24;
+  --red:      #ef4444;
+  --red2:     #f87171;
+  --purple:   #a855f7;
+  --cyan:     #06b6d4;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: 'Syne', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── GRID SCAN LINES ─────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(59,130,246,0.015) 2px, rgba(59,130,246,0.015) 4px);
+  pointer-events: none; z-index: 0;
+}
+
+/* ── LOGIN SCREEN ────────────────────────────────────────── */
+#login-screen {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); z-index: 100;
+  flex-direction: column; gap: 0;
+}
+
+.login-glow {
+  position: absolute;
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(59,130,246,0.12) 0%, transparent 70%);
+  border-radius: 50%;
+  animation: pulse-glow 4s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  0%,100% { transform: scale(1); opacity: 0.6; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+.login-box {
+  position: relative; z-index: 1;
+  width: 420px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 40px;
+  animation: login-drop 0.6s cubic-bezier(0.16,1,0.3,1) both;
+}
+
+@keyframes login-drop {
+  from { opacity: 0; transform: translateY(-30px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.login-logo {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 32px;
+}
+
+.login-logo-mark {
+  width: 40px; height: 40px;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-sans); font-size: 18px; font-weight: 800;
+  color: var(--accent);
+  position: relative;
+  overflow: hidden;
+}
+
+.login-logo-mark::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(59,130,246,0.2) 0%, transparent 60%);
+}
+
+.login-title { font-family: var(--font-sans); font-size: 22px; font-weight: 700; }
+.login-sub   { font-size: 11px; color: var(--muted); margin-top: 2px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+.login-section { margin-bottom: 20px; }
+.login-label  { font-size: 10px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px; display: block; }
+
+.login-input {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.login-input:focus { border-color: var(--accent); }
+
+.login-row { display: flex; gap: 10px; margin-bottom: 20px; }
+
+.role-btn {
+  flex: 1; padding: 8px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 3px; color: var(--muted);
+  font-family: var(--font-mono); font-size: 11px;
+  cursor: pointer; text-align: center;
+  transition: all 0.15s; letter-spacing: 0.05em;
+}
+.role-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(59,130,246,0.08); }
+
+.login-btn {
+  width: 100%; padding: 12px;
+  background: var(--accent); border: none; border-radius: 3px;
+  color: white; font-family: var(--font-sans); font-size: 14px; font-weight: 700;
+  cursor: pointer; letter-spacing: 0.05em;
+  transition: all 0.15s; position: relative; overflow: hidden;
+}
+.login-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+.login-btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 2s infinite;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+.login-hint { text-align: center; font-size: 11px; color: var(--dim); margin-top: 16px; }
+.login-status { height: 20px; text-align: center; font-size: 11px; margin-top: 10px; }
+.login-status.ok    { color: var(--green); }
+.login-status.error { color: var(--red); }
+
+/* ── MAIN SHELL ──────────────────────────────────────────── */
+#app { display: none; min-height: 100vh; position: relative; z-index: 1; }
+
+/* ── TOPBAR ──────────────────────────────────────────────── */
+.topbar {
+  height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 20px;
+  gap: 20px; position: sticky; top: 0; z-index: 50;
+}
+
+.topbar-logo {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-sans); font-weight: 800; font-size: 15px;
+  letter-spacing: 0.05em;
+}
+.topbar-logo span { color: var(--accent); }
+
+.topbar-nav { display: flex; gap: 2px; margin-left: 24px; }
+.nav-item {
+  padding: 5px 14px; border-radius: 3px;
+  font-size: 12px; color: var(--muted); cursor: pointer;
+  transition: all 0.15s; letter-spacing: 0.03em;
+}
+.nav-item:hover  { color: var(--text); }
+.nav-item.active { color: var(--accent); background: rgba(59,130,246,0.1); }
+
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+
+.threat-level {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.tl-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  animation: blink 1.5s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+.tl-low    { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.tl-medium { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.tl-high   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+.topbar-user {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; cursor: pointer; padding: 4px 10px;
+  border: 1px solid var(--border); border-radius: 3px;
+}
+.user-avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--accent); display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; font-family: var(--font-sans);
+}
+
+.topbar-time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ── MAIN LAYOUT ─────────────────────────────────────────── */
+.main { display: flex; height: calc(100vh - 52px); }
+
+.sidebar {
+  width: 200px; min-width: 200px;
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; padding: 16px 0;
+  overflow-y: auto;
+}
+
+.sb-section { font-size: 9px; color: var(--dim); letter-spacing: 0.15em; text-transform: uppercase; padding: 0 16px; margin: 16px 0 6px; }
+
+.sb-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 16px; cursor: pointer;
+  font-size: 12px; color: var(--muted);
+  transition: all 0.15s; border-left: 2px solid transparent;
+  letter-spacing: 0.02em;
+}
+.sb-item:hover { color: var(--text); background: rgba(255,255,255,0.02); }
+.sb-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(59,130,246,0.05); }
+
+.sb-icon { font-size: 14px; width: 16px; text-align: center; }
+.sb-badge {
+  margin-left: auto; background: var(--red);
+  color: white; font-size: 10px; font-weight: 700;
+  padding: 1px 5px; border-radius: 10px;
+  font-family: var(--font-sans);
+}
+.sb-badge.green { background: var(--green); }
+.sb-badge.amber { background: var(--amber); }
+
+.content { flex: 1; overflow-y: auto; padding: 20px; }
+
+/* ── PANELS ──────────────────────────────────────────────── */
+.view { display: none; }
+.view.active { display: block; }
+
+/* ── PAGE HEADER ─────────────────────────────────────────── */
+.page-header { margin-bottom: 20px; display: flex; align-items: flex-end; justify-content: space-between; }
+.page-title { font-family: var(--font-sans); font-size: 20px; font-weight: 700; }
+.page-sub   { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.page-actions { display: flex; gap: 8px; }
+
+.btn-sm {
+  padding: 6px 14px; border-radius: 3px; font-size: 11px;
+  font-family: var(--font-mono); cursor: pointer; letter-spacing: 0.05em;
+  transition: all 0.15s; border: 1px solid var(--border2);
+  background: var(--panel); color: var(--muted);
+}
+.btn-sm:hover { color: var(--text); border-color: var(--accent); }
+.btn-sm.primary { background: var(--accent); color: white; border-color: var(--accent); }
+.btn-sm.primary:hover { background: var(--accent2); }
+
+/* ── KPI GRID ────────────────────────────────────────────── */
+.kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; padding: 16px;
+  position: relative; overflow: hidden;
+  transition: border-color 0.2s;
+}
+.kpi-card:hover { border-color: var(--border2); }
+.kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.kpi-card.blue::before   { background: var(--accent); }
+.kpi-card.green::before  { background: var(--green); }
+.kpi-card.amber::before  { background: var(--amber); }
+.kpi-card.red::before    { background: var(--red); }
+.kpi-card.purple::before { background: var(--purple); }
+
+.kpi-label { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+.kpi-value { font-family: var(--font-sans); font-size: 28px; font-weight: 800; line-height: 1; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.kpi-delta { font-size: 11px; color: var(--muted); }
+.kpi-delta.up   { color: var(--green); }
+.kpi-delta.down { color: var(--red); }
+
+/* ── GRID LAYOUTS ────────────────────────────────────────── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.grid-65 { display: grid; grid-template-columns: 1.8fr 1fr; gap: 12px; margin-bottom: 12px; }
+.grid-73 { display: grid; grid-template-columns: 2.5fr 1fr; gap: 12px; margin-bottom: 12px; }
+
+/* ── PANEL ───────────────────────────────────────────────── */
+.panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; padding: 16px; margin-bottom: 12px;
+}
+.panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.panel-title  { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.panel-badge  { font-size: 10px; padding: 2px 8px; border-radius: 2px; }
+.panel-badge.live { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); animation: blink 2s infinite; }
+
+/* ── CHARTS ──────────────────────────────────────────────── */
+canvas { display: block; }
+
+/* ── RISK GAUGE ──────────────────────────────────────────── */
+.risk-gauge-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 0; }
+.gauge-svg { width: 160px; height: 90px; }
+.risk-gauge-val { font-family: var(--font-sans); font-size: 32px; font-weight: 800; text-align: center; line-height: 1; }
+.risk-gauge-label { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; text-align: center; margin-top: 4px; }
+
+/* ── INTEGRITY BARS ──────────────────────────────────────── */
+.integrity-list { display: flex; flex-direction: column; gap: 10px; }
+.integrity-item { }
+.integrity-row  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.integrity-name { font-size: 11px; color: var(--text); }
+.integrity-pct  { font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 500; }
+.int-bar-track  { height: 4px; background: var(--panel); border-radius: 2px; overflow: hidden; }
+.int-bar-fill   { height: 100%; border-radius: 2px; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+
+/* ── RISK TIMELINE ───────────────────────────────────────── */
+.sparkline-wrap { position: relative; }
+
+/* ── EVENTS TABLE ────────────────────────────────────────── */
+.event-table { width: 100%; border-collapse: collapse; }
+.event-table th {
+  text-align: left; padding: 6px 10px;
+  font-size: 10px; color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.event-table td {
+  padding: 7px 10px; font-size: 11px;
+  border-bottom: 1px solid rgba(26,36,64,0.5);
+  vertical-align: middle;
+}
+.event-table tr:hover td { background: rgba(59,130,246,0.04); }
+
+.ev-pill {
+  display: inline-block; padding: 2px 8px; border-radius: 2px;
+  font-size: 10px; font-weight: 500; letter-spacing: 0.05em;
+}
+.ev-pill.success  { background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+.ev-pill.warning  { background: rgba(245,158,11,0.12); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+.ev-pill.danger   { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+.ev-pill.info     { background: rgba(59,130,246,0.12); color: var(--accent); border: 1px solid rgba(59,130,246,0.2); }
+.ev-pill.critical { background: rgba(168,85,247,0.12); color: var(--purple); border: 1px solid rgba(168,85,247,0.2); }
+
+.risk-score-cell { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+/* ── ACTIVE SESSIONS ─────────────────────────────────────── */
+.session-list { display: flex; flex-direction: column; gap: 8px; }
+.session-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 3px;
+  background: var(--panel); border: 1px solid var(--border);
+  transition: border-color 0.15s;
+}
+.session-item:hover { border-color: var(--border2); }
+.sess-avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; font-family: var(--font-sans); flex-shrink: 0; }
+.sess-name  { font-size: 12px; }
+.sess-meta  { font-size: 10px; color: var(--muted); }
+.sess-risk  { margin-left: auto; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sess-state { font-size: 10px; text-align: right; }
+
+/* ── SECURITY FEATURES ───────────────────────────────────── */
+.feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.feature-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 3px; padding: 12px;
+  display: flex; align-items: center; gap: 10px;
+  transition: border-color 0.15s, background 0.15s;
+  cursor: default;
+}
+.feature-card:hover { border-color: var(--border2); background: rgba(59,130,246,0.03); }
+.feat-icon { font-size: 18px; width: 22px; text-align: center; flex-shrink: 0; }
+.feat-body { flex: 1; min-width: 0; }
+.feat-name { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feat-status { font-size: 10px; margin-top: 2px; }
+.feat-pct   { font-size: 12px; font-weight: 700; margin-left: auto; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+/* ── GEO MAP ─────────────────────────────────────────────── */
+.geo-dots { position: relative; }
+
+/* ── SCROLLBAR ───────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ── ALERTS PAGE ─────────────────────────────────────────── */
+.alert-item {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 14px; border-bottom: 1px solid var(--border);
+  transition: background 0.1s;
+}
+.alert-item:hover { background: rgba(59,130,246,0.03); }
+.alert-icon { width: 32px; height: 32px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.alert-content { flex: 1; }
+.alert-title { font-size: 12px; font-weight: 500; margin-bottom: 3px; }
+.alert-detail { font-size: 11px; color: var(--muted); }
+.alert-meta { font-size: 10px; color: var(--dim); margin-top: 3px; }
+.alert-actions { display: flex; gap: 6px; align-items: center; }
+.ack-btn { font-size: 10px; padding: 3px 8px; border-radius: 2px; cursor: pointer; border: 1px solid var(--border2); background: transparent; color: var(--muted); font-family: var(--font-mono); transition: all 0.15s; }
+.ack-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── COMPLIANCE PAGE ─────────────────────────────────────── */
+.compliance-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+}
+.comp-check { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.comp-check.pass { background: rgba(34,197,94,0.15); color: var(--green); }
+.comp-check.warn { background: rgba(245,158,11,0.15); color: var(--amber); }
+.comp-name  { font-size: 12px; flex: 1; }
+.comp-detail{ font-size: 10px; color: var(--muted); }
+.comp-score { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ── SPARKLINES ──────────────────────────────────────────── */
+.mini-chart-wrap { position: relative; height: 50px; }
+
+/* ── STAT PILLS ──────────────────────────────────────────── */
+.stat-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.stat-pill { padding: 4px 12px; border-radius: 20px; font-size: 11px; display: flex; align-items: center; gap: 6px; }
+.stat-pill.blue   { background: rgba(59,130,246,0.1); color: var(--accent2); border: 1px solid rgba(59,130,246,0.2); }
+.stat-pill.green  { background: rgba(34,197,94,0.1);  color: var(--green2);  border: 1px solid rgba(34,197,94,0.2); }
+.stat-pill.amber  { background: rgba(245,158,11,0.1); color: var(--amber2);  border: 1px solid rgba(245,158,11,0.2); }
+.stat-pill.red    { background: rgba(239,68,68,0.1);  color: var(--red2);    border: 1px solid rgba(239,68,68,0.2); }
+.stat-pill.purple { background: rgba(168,85,247,0.1); color: var(--purple);  border: 1px solid rgba(168,85,247,0.2); }
+.pill-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+/* ── DETECTION DOUGHNUT ──────────────────────────────────── */
+.donut-wrap { display: flex; align-items: center; gap: 20px; }
+.donut-legend { flex: 1; }
+.donut-legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 11px; }
+.dl-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.dl-name  { flex: 1; color: var(--muted); }
+.dl-count { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+/* ── BEHAVIORAL STREAM ───────────────────────────────────── */
+.stream-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 0; border-bottom: 1px solid rgba(26,36,64,0.5);
+  animation: row-in 0.3s ease;
+}
+@keyframes row-in { from { opacity:0; transform: translateX(-8px); } to { opacity:1; transform: none; } }
+
+.stream-time { font-size: 10px; color: var(--dim); min-width: 55px; font-variant-numeric: tabular-nums; }
+.stream-user { font-size: 11px; color: var(--accent2); min-width: 60px; }
+.stream-event{ font-size: 11px; flex: 1; }
+.stream-score{ font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 500; min-width: 40px; text-align: right; }
+.stream-bar  { min-width: 60px; }
+.s-bar-track { height: 3px; background: var(--panel); border-radius: 2px; overflow: hidden; }
+.s-bar-fill  { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+
+/* ── TOOLTIP ─────────────────────────────────────────────── */
+.tooltip {
+  position: fixed; background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 3px; padding: 6px 10px; font-size: 11px;
+  pointer-events: none; opacity: 0; transition: opacity 0.15s;
+  z-index: 9999; white-space: nowrap;
+}
+
+/* ── CHART SECTION ───────────────────────────────────────── */
+.chart-section { position: relative; height: 180px; }
+.chart-section canvas { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN SCREEN ══════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-glow"></div>
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-mark">H</div>
+      <div>
+        <div class="login-title">HEIMDALL</div>
+        <div class="login-sub">Security Operations Center</div>
+      </div>
+    </div>
+
+    <div class="login-section">
+      <label class="login-label">User ID</label>
+      <input class="login-input" id="login-uid" type="text" placeholder="analyst@heimdall.io" value="analyst@heimdall.io">
+    </div>
+    <div class="login-section">
+      <label class="login-label">Password</label>
+      <input class="login-input" id="login-pwd" type="password" placeholder="••••••••••••" value="Tr0ub4dor&3!">
+    </div>
+    <div class="login-section">
+      <label class="login-label">TOTP Code</label>
+      <input class="login-input" id="login-otp" type="text" placeholder="6-digit code" maxlength="6">
+    </div>
+
+    <div style="margin-bottom:20px">
+      <div class="login-label">Role</div>
+      <div class="login-row" style="margin-bottom:0">
+        <div class="role-btn active" onclick="selectRole(this,'analyst')">Analyst</div>
+        <div class="role-btn" onclick="selectRole(this,'admin')">Admin</div>
+        <div class="role-btn" onclick="selectRole(this,'auditor')">Auditor</div>
+      </div>
+    </div>
+
+    <button class="login-btn" onclick="doLogin()">Authenticate →</button>
+    <div class="login-status" id="login-status"></div>
+    <div class="login-hint">Demo: any 6-digit TOTP code accepted</div>
+  </div>
+</div>
+
+<!-- ══ TOOLTIP ════════════════════════════════════════════════ -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- ══ APP SHELL ═════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">HE<span>IMDALL</span></div>
+    <nav class="topbar-nav">
+      <div class="nav-item active" onclick="switchView('overview',this)">Overview</div>
+      <div class="nav-item" onclick="switchView('analytics',this)">Analytics</div>
+      <div class="nav-item" onclick="switchView('sessions',this)">Sessions</div>
+      <div class="nav-item" onclick="switchView('alerts',this)">Alerts</div>
+      <div class="nav-item" onclick="switchView('security',this)">Security</div>
+      <div class="nav-item" onclick="switchView('compliance',this)">Compliance</div>
+    </nav>
+    <div class="topbar-right">
+      <div class="threat-level">
+        <div class="tl-dot tl-medium" id="global-tl-dot"></div>
+        <span id="global-tl-label">MODERATE</span>
+      </div>
+      <div class="topbar-time" id="clock">--:--:--</div>
+      <div class="topbar-user">
+        <div class="user-avatar" id="user-avatar">A</div>
+        <span id="user-name">analyst</span>
+      </div>
+      <button class="btn-sm" onclick="doLogout()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- SIDEBAR -->
+    <nav class="sidebar">
+      <div class="sb-section">Monitor</div>
+      <div class="sb-item active" onclick="switchView('overview',null,this)"><span class="sb-icon">◉</span> Overview</div>
+      <div class="sb-item" onclick="switchView('analytics',null,this)"><span class="sb-icon">⌇</span> Analytics</div>
+      <div class="sb-item" onclick="switchView('sessions',null,this)"><span class="sb-icon">◈</span> Sessions <span class="sb-badge green" id="sb-sess-count">0</span></div>
+      <div class="sb-item" onclick="switchView('alerts',null,this)"><span class="sb-icon">⚡</span> Alerts <span class="sb-badge" id="sb-alert-count">0</span></div>
+
+      <div class="sb-section">Protection</div>
+      <div class="sb-item" onclick="switchView('security',null,this)"><span class="sb-icon">⬡</span> Security</div>
+      <div class="sb-item" onclick="switchView('compliance',null,this)"><span class="sb-icon">✦</span> Compliance</div>
+
+      <div class="sb-section">System</div>
+      <div class="sb-item"><span class="sb-icon">◌</span> Model Health</div>
+      <div class="sb-item"><span class="sb-icon">≡</span> Audit Trail</div>
+    </nav>
+
+    <!-- CONTENT -->
+    <main class="content">
+
+      <!-- ══ OVERVIEW ══════════════════════════════════════ -->
+      <div class="view active" id="view-overview">
+        <div class="page-header">
+          <div><div class="page-title">Security Overview</div><div class="page-sub" id="overview-ts">Loading…</div></div>
+          <div class="page-actions">
+            <button class="btn-sm" onclick="exportReport()">Export Report</button>
+            <button class="btn-sm primary" id="refresh-btn" onclick="forceRefresh()">↺ Refresh</button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card blue">
+            <div class="kpi-label">Active Sessions</div>
+            <div class="kpi-value" id="kpi-sessions" style="color:var(--accent2)">—</div>
+            <div class="kpi-delta" id="kpi-sessions-d"></div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-label">Logins Today</div>
+            <div class="kpi-value" id="kpi-logins" style="color:var(--green2)">—</div>
+            <div class="kpi-delta" id="kpi-logins-d"></div>
+          </div>
+          <div class="kpi-card amber">
+            <div class="kpi-label">Threats Blocked</div>
+            <div class="kpi-value" id="kpi-threats" style="color:var(--amber2)">—</div>
+            <div class="kpi-delta" id="kpi-threats-d"></div>
+          </div>
+          <div class="kpi-card red">
+            <div class="kpi-label">High Risk Events</div>
+            <div class="kpi-value" id="kpi-highrisk" style="color:var(--red2)">—</div>
+            <div class="kpi-delta" id="kpi-highrisk-d"></div>
+          </div>
+          <div class="kpi-card purple">
+            <div class="kpi-label">Model Accuracy</div>
+            <div class="kpi-value" id="kpi-accuracy" style="color:var(--purple)">—</div>
+            <div class="kpi-delta" id="kpi-accuracy-d"></div>
+          </div>
+        </div>
+
+        <!-- Row 1: Risk gauge + Feature integrity + Timeline -->
+        <div style="display:grid;grid-template-columns:180px 1fr 1fr;gap:12px;margin-bottom:12px">
+
+          <!-- Risk gauge -->
+          <div class="panel" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+            <div class="panel-title" style="align-self:flex-start">Composite Risk</div>
+            <div class="risk-gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 160 90">
+                <path d="M20,80 A60,60 0 0,1 140,80" fill="none" stroke="#1a2440" stroke-width="12" stroke-linecap="round"/>
+                <path id="gauge-arc" d="M20,80 A60,60 0 0,1 140,80" fill="none" stroke="var(--amber)" stroke-width="12" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="94.25"/>
+                <text x="80" y="78" text-anchor="middle" font-family="'Syne',sans-serif" font-size="24" font-weight="800" fill="white" id="gauge-text">--</text>
+                <text x="80" y="90" text-anchor="middle" font-size="9" fill="#6b7ca8" font-family="'JetBrains Mono',monospace" id="gauge-label">LOADING</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Feature integrity -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Security Feature Integrity</div>
+              <div class="panel-badge live">LIVE</div>
+            </div>
+            <div class="integrity-list" id="integrity-list"></div>
+          </div>
+
+          <!-- Live stream -->
+          <div class="panel" style="overflow:hidden">
+            <div class="panel-header">
+              <div class="panel-title">Behavioral Event Stream</div>
+              <div class="panel-badge live">LIVE</div>
+            </div>
+            <div id="stream-list" style="max-height:170px;overflow:hidden"></div>
+          </div>
+        </div>
+
+        <!-- Row 2: Risk timeline + Detections -->
+        <div class="grid-65">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Risk Score Timeline (60s)</div>
+              <div style="display:flex;gap:8px;font-size:10px;align-items:center">
+                <span style="color:var(--green)">▬ Normal</span>
+                <span style="color:var(--amber)">▬ Monitor</span>
+                <span style="color:var(--red)">▬ Threat</span>
+              </div>
+            </div>
+            <div class="chart-section"><canvas id="risk-timeline-chart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Detection Breakdown</div></div>
+            <div class="donut-wrap" style="height:180px">
+              <div style="flex-shrink:0"><canvas id="detection-donut" width="120" height="120"></canvas></div>
+              <div class="donut-legend" id="donut-legend"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Active sessions + Recent events -->
+        <div class="grid-65">
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Recent Security Events</div></div>
+            <table class="event-table">
+              <thead><tr>
+                <th>Time</th><th>User</th><th>Event</th><th>Risk</th><th>Status</th>
+              </tr></thead>
+              <tbody id="events-tbody"></tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Active Sessions</div></div>
+            <div class="session-list" id="session-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ANALYTICS ══════════════════════════════════════ -->
+      <div class="view" id="view-analytics">
+        <div class="page-header">
+          <div><div class="page-title">Behavioral Analytics</div><div class="page-sub">Deep dive into model performance and behavioral signals</div></div>
+        </div>
+
+        <div class="stat-row" id="analytics-pills"></div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Dwell Time Distribution (Live)</div></div>
+            <div class="chart-section"><canvas id="dwell-chart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Flight Time Distribution (Live)</div></div>
+            <div class="chart-section"><canvas id="flight-chart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">LSTM-AE Reconstruction Error</div></div>
+            <div class="chart-section"><canvas id="ae-chart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">OC-SVM Anomaly Score</div></div>
+            <div class="chart-section"><canvas id="svm-chart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">Multi-Modal Risk Score Fusion (R = 0.25·Z + 0.35·AE + 0.20·SVM + 0.20·Swipe)</div></div>
+          <div style="height:200px;position:relative"><canvas id="fusion-chart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- ══ SESSIONS ════════════════════════════════════════ -->
+      <div class="view" id="view-sessions">
+        <div class="page-header">
+          <div><div class="page-title">Active Sessions</div><div class="page-sub" id="sess-count-label">0 sessions monitored</div></div>
+        </div>
+        <div class="panel" style="padding:0">
+          <table class="event-table" style="width:100%">
+            <thead><tr>
+              <th>Session ID</th><th>User</th><th>Device</th><th>IP</th><th>Duration</th>
+              <th>Risk</th><th>State</th><th>EMA Risk</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="sessions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ══ ALERTS ══════════════════════════════════════════ -->
+      <div class="view" id="view-alerts">
+        <div class="page-header">
+          <div><div class="page-title">Security Alerts</div><div class="page-sub" id="alert-count-label">0 active alerts</div></div>
+          <div class="page-actions">
+            <button class="btn-sm" onclick="acknowledgeAll()">Acknowledge All</button>
+          </div>
+        </div>
+        <div class="panel" style="padding:0" id="alerts-panel"></div>
+      </div>
+
+      <!-- ══ SECURITY ════════════════════════════════════════ -->
+      <div class="view" id="view-security">
+        <div class="page-header">
+          <div><div class="page-title">Security Controls</div><div class="page-sub">Real-time integrity of all 15 security features</div></div>
+        </div>
+        <div class="feature-grid" id="feature-grid"></div>
+      </div>
+
+      <!-- ══ COMPLIANCE ═════════════════════════════════════ -->
+      <div class="view" id="view-compliance">
+        <div class="page-header">
+          <div><div class="page-title">Regulatory Compliance</div><div class="page-sub">GDPR · PCI-DSS · ISO 27001 · RBI Cyber Framework</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel" style="padding:0" id="compliance-panel"></div>
+          <div>
+            <div class="panel">
+              <div class="panel-header"><div class="panel-title">Overall Compliance Score</div></div>
+              <div style="text-align:center;padding:20px 0">
+                <div style="font-family:var(--font-sans);font-size:64px;font-weight:800;color:var(--green)" id="comp-score">—</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:4px">Compliance Index</div>
+              </div>
+              <div class="chart-section" style="height:140px"><canvas id="comp-radar-chart"></canvas></div>
+            </div>
+            <div class="panel" style="margin-top:12px">
+              <div class="panel-header"><div class="panel-title">Audit Trail Integrity</div></div>
+              <div style="display:flex;align-items:center;gap:16px;padding:8px 0">
+                <div style="font-size:32px">🔗</div>
+                <div>
+                  <div style="font-size:13px;color:var(--green);font-weight:500">Hash Chain: VALID</div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:2px" id="audit-count">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════
+//  HEIMDALL DASHBOARD — COMPLETE IMPLEMENTATION
+// ═══════════════════════════════════════════════════════════
+
+const STATE = {
+  role: 'analyst', loggedIn: false,
+  alertCount: 0, sessionCount: 0, auditCount: 0,
+  riskHistory: Array(60).fill(0.15),
+  dwellHistory: [], flightHistory: [],
+  aeHistory: [], svmHistory: [],
+  fusionHistory: Array(60).fill(0.12),
+  streamItems: [],
+  sessions: [], alerts: [],
+  kpis: { sessions: 0, logins: 0, threats: 0, highrisk: 0, accuracy: 0 },
+  featureIntegrity: {},
+  complianceScores: {},
+  tick: 0,
+  charts: {},
+};
+
+// ── SECURITY FEATURES ─────────────────────────────────────
+const FEATURES = [
+  { id:'adv',    name:'Adversarial Detection',    icon:'⚡', desc:'Bot/GAN blocker' },
+  { id:'hash',   name:'Behavioral Hashing',       icon:'#', desc:'Privacy-preserving LSH' },
+  { id:'poison', name:'Poisoning Guard',           icon:'⬡', desc:'Model integrity' },
+  { id:'travel', name:'Impossible Travel',         icon:'◉', desc:'Geo-velocity check' },
+  { id:'stuff',  name:'Stuffing Detector',         icon:'⌇', desc:'IP velocity analysis' },
+  { id:'honey',  name:'Honeytokens',               icon:'⬢', desc:'Decoy credentials' },
+  { id:'bind',   name:'Session Binding',           icon:'⊕', desc:'HMAC token binding' },
+  { id:'zt',     name:'Zero-Trust Verify',         icon:'✦', desc:'Privilege gate' },
+  { id:'explain',name:'Explainability',            icon:'◌', desc:'SHAP attribution' },
+  { id:'enc',    name:'Encrypted Templates',       icon:'◈', desc:'AES-256-GCM at rest' },
+  { id:'duress', name:'Duress Detection',          icon:'⚠', desc:'Coercion signals' },
+  { id:'xdev',   name:'Cross-Device Check',        icon:'⊗', desc:'Cognitive consistency' },
+  { id:'fed',    name:'Federated + DP',            icon:'⊞', desc:'Privacy-preserving ML' },
+  { id:'ti',     name:'Threat Intelligence',       icon:'⬑', desc:'IP/credential feeds' },
+  { id:'siem',   name:'SIEM Integration',          icon:'▦', desc:'Alert dispatch' },
+];
+
+const COMPLIANCE_ITEMS = [
+  { id:'gdpr25', name:'GDPR Art.25 — Data Minimisation', detail:'Behavioral hashing implemented' },
+  { id:'gdpr32', name:'GDPR Art.32 — Encryption at Rest', detail:'AES-256-GCM templates' },
+  { id:'gdpr17', name:'GDPR Art.17 — Right to Erasure',  detail:'Irrecoverable on salt delete' },
+  { id:'gdpr22', name:'GDPR Art.22 — Automated Decisions', detail:'Explainability module active' },
+  { id:'pcidss', name:'PCI-DSS 8.3 — MFA Required',     detail:'Step-up auth on sensitive ops' },
+  { id:'iso27',  name:'ISO 27001 — Audit Trail',          detail:'SHA-256 hash-chained log' },
+  { id:'dp',     name:'Differential Privacy (ε < 10)',   detail:'FedAvg with Gaussian noise' },
+  { id:'nist',   name:'NIST SP 800-63B — Auth Assurance', detail:'AAL2 compliance' },
+];
+
+const SESSION_USERS = ['alice','bob','charlie','diana','eve','frank','grace'];
+const USER_COLORS   = ['#3b82f6','#22c55e','#a855f7','#f59e0b','#ef4444','#06b6d4','#ec4899'];
+const EVENT_TYPES   = [
+  { t:'LOGIN_SUCCESS',     p:'success',  msg:'Authenticated via password+TOTP' },
+  { t:'BEHAVIORAL_NORMAL', p:'info',     msg:'Behavioral biometrics verified' },
+  { t:'RATE_LIMITED',      p:'warning',  msg:'Too many failed attempts' },
+  { t:'CRED_TWEAK',        p:'warning',  msg:'Password similarity detected' },
+  { t:'MFA_FAIL',          p:'warning',  msg:'Invalid TOTP code provided' },
+  { t:'IMPOSTOR_LOCK',     p:'danger',   msg:'Behavioral anomaly — session locked' },
+  { t:'INSIDER_FLAG',      p:'critical', msg:'Sustained drift — insider threat' },
+  { t:'BOT_DETECTED',      p:'danger',   msg:'Synthetic input pattern detected' },
+  { t:'HONEYTOKEN_HIT',    p:'critical', msg:'Decoy credential accessed!' },
+  { t:'IMPOSSIBLE_TRAVEL', p:'danger',   msg:'Geographic anomaly detected' },
+];
+
+const INTEGRITY_FEATURES = [
+  { key:'keystroke', label:'Keystroke Profiler (LSTM-AE)' },
+  { key:'swipe',     label:'SwipeFormer Encoder' },
+  { key:'ocsvm',     label:'One-Class SVM' },
+  { key:'zscore',    label:'Z-Score Detector' },
+  { key:'ema',       label:'EMA Baseline Updater' },
+];
+
+// ── HELPERS ───────────────────────────────────────────────
+const rand = (a,b) => Math.random()*(b-a)+a;
+const randInt = (a,b) => Math.floor(rand(a,b+1));
+const choose = arr => arr[randInt(0,arr.length-1)];
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const fmtRisk = v => (v*100).toFixed(1)+'%';
+const riskColor = v => v > 0.65 ? 'var(--red2)' : v > 0.30 ? 'var(--amber2)' : 'var(--green2)';
+const riskPill  = v => v > 0.65 ? 'danger' : v > 0.30 ? 'warning' : 'success';
+
+function tsNow() {
+  return new Date().toLocaleTimeString('en-GB',{hour12:false});
+}
+
+// ── LOGIN ─────────────────────────────────────────────────
+function selectRole(el, role) {
+  document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  STATE.role = role;
+}
+
+async function doLogin() {
+  const uid = document.getElementById('login-uid').value.trim();
+  const pwd = document.getElementById('login-pwd').value;
+  const otp = document.getElementById('login-otp').value.trim();
+  const status = document.getElementById('login-status');
+
+  if (!uid || !pwd) { status.textContent = 'User ID and password required.'; status.className='login-status error'; return; }
+  if (otp.length !== 6 || !/^\d+$/.test(otp)) { status.textContent = 'Enter a valid 6-digit TOTP code.'; status.className='login-status error'; return; }
+
+  status.textContent = 'Authenticating…'; status.className='login-status';
+  await new Promise(r => setTimeout(r, 900));
+
+  // Simulate Phase 1 auth
+  status.textContent = 'Verifying behavioral context…'; 
+  await new Promise(r => setTimeout(r, 600));
+
+  const avatarLetter = uid[0].toUpperCase();
+  document.getElementById('user-avatar').textContent = avatarLetter;
+  document.getElementById('user-name').textContent = uid.split('@')[0];
+  status.textContent = '✓ Access granted'; status.className='login-status ok';
+
+  await new Promise(r => setTimeout(r, 400));
+
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  STATE.loggedIn = true;
+  initDashboard();
+}
+
+function doLogout() {
+  STATE.loggedIn = false;
+  clearInterval(STATE.ticker);
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-status').textContent = '';
+  document.getElementById('login-otp').value = '';
+}
+
+// ── NAVIGATION ────────────────────────────────────────────
+function switchView(id, topNavEl, sideNavEl) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(n => n.classList.remove('active'));
+  if (topNavEl) topNavEl.classList.add('active');
+  if (sideNavEl) sideNavEl.classList.add('active');
+}
+
+// ── INITIALISE ────────────────────────────────────────────
+function initDashboard() {
+  STATE.kpis = { sessions: SESSION_USERS.length, logins: randInt(120,250), threats: randInt(3,12), highrisk: randInt(2,8), accuracy: (rand(94,98.5)).toFixed(1) };
+  STATE.alertCount = randInt(4,12);
+  STATE.auditCount = randInt(800,1400);
+
+  // Seed exactly 7 sessions with mostly normal starting behavior.
+  STATE.sessions = SESSION_USERS.map((u,i) => ({
+    id: Math.random().toString(36).slice(2,10).toUpperCase(),
+    user: u, color: USER_COLORS[i],
+    device: choose(['laptop','mobile','tablet']),
+    ip: `192.168.${randInt(1,10)}.${randInt(10,200)}`,
+    startTs: Date.now() - randInt(1,3600)*1000,
+    risk: rand(0.05, 0.28),
+    ema: rand(0.04, 0.24),
+    state: choose(['ACTIVE','ACTIVE','MONITORING']),
+  }));
+  STATE.sessionCount = STATE.sessions.length;
+
+  // Seed alerts
+  STATE.alerts = [];
+  for (let i=0; i<STATE.alertCount; i++) {
+    const ev = choose(EVENT_TYPES.filter(e => e.p !== 'success' && e.p !== 'info'));
+    STATE.alerts.push({
+      id: Math.random().toString(36).slice(2,8),
+      type: ev.t, severity: ev.p, msg: ev.msg,
+      user: choose(SESSION_USERS),
+      ip: `${randInt(10,200)}.${randInt(0,255)}.${randInt(0,255)}.${randInt(0,255)}`,
+      ts: Date.now() - randInt(60,7200)*1000,
+      acked: false,
+    });
+  }
+
+  // Init feature integrity
+  FEATURES.forEach(f => { STATE.featureIntegrity[f.id] = rand(85,99.8); });
+  COMPLIANCE_ITEMS.forEach(c => { STATE.complianceScores[c.id] = rand(88,100); });
+
+  // Seed history
+  STATE.riskHistory = Array(60).fill(0).map(() => rand(0.05,0.35));
+  STATE.fusionHistory = [...STATE.riskHistory];
+
+  initCharts();
+  renderAll();
+  updateSidebarBadges();
+  updateClock();
+  STATE.ticker = setInterval(tick, 1200);
+}
+
+// ── TICK (LIVE DATA UPDATE) ────────────────────────────────
+function tick() {
+  STATE.tick++;
+
+  // Randomly choose suspicious sessions over time (dynamic, not fixed).
+  // Most ticks: 1 suspicious user, sometimes 2, rarely none.
+  const shuffled = [...STATE.sessions].sort(() => Math.random() - 0.5);
+  const suspiciousCount = Math.random() < 0.15 ? 0 : (Math.random() < 0.30 ? 2 : 1);
+  const suspiciousIds = new Set(shuffled.slice(0, suspiciousCount).map(s => s.id));
+
+  // ── Generate synthetic behavioral event ──────────────────
+  const highRiskMoment = Math.random() < 0.35;
+  const riskNow = parseFloat((highRiskMoment ? rand(0.62, 0.95) : rand(0.05, 0.32)).toFixed(3));
+  STATE.riskHistory.push(riskNow);
+  if (STATE.riskHistory.length > 60) STATE.riskHistory.shift();
+
+  STATE.fusionHistory.push(clamp(riskNow * rand(0.85,1.15), 0, 1));
+  if (STATE.fusionHistory.length > 60) STATE.fusionHistory.shift();
+
+  // Dwell / flight
+  const dm  = rand(75, 145);
+  const fm  = rand(100, 200);
+  STATE.dwellHistory.push(dm);
+  STATE.flightHistory.push(fm);
+  STATE.aeHistory.push(rand(0.01, 0.15));
+  STATE.svmHistory.push(rand(0.02, 0.18));
+  if (STATE.dwellHistory.length > 80) { STATE.dwellHistory.shift(); STATE.flightHistory.shift(); STATE.aeHistory.shift(); STATE.svmHistory.shift(); }
+
+  // ── Random security event ────────────────────────────────
+  if (STATE.tick % 2 === 0) {
+    const suspiciousEventTypes = EVENT_TYPES.filter(e => e.p === 'danger' || e.p === 'critical');
+    const normalEventTypes = EVENT_TYPES.filter(e => e.p === 'success' || e.p === 'info' || e.p === 'warning');
+    const suspiciousUsers = STATE.sessions.filter(s => suspiciousIds.has(s.id)).map(s => s.user);
+    const normalUsers = STATE.sessions.filter(s => !suspiciousIds.has(s.id)).map(s => s.user);
+    const useSuspicious = suspiciousUsers.length > 0 && Math.random() < 0.45;
+    const user = useSuspicious ? choose(suspiciousUsers) : choose(normalUsers.length ? normalUsers : SESSION_USERS);
+    const ev = useSuspicious ? choose(suspiciousEventTypes) : choose(normalEventTypes);
+    addStreamItem(ev, user, riskNow);
+    if (ev.p !== 'success' && ev.p !== 'info' && ev.p !== 'warning') {
+      STATE.kpis.threats++;
+    }
+    if (riskNow > 0.65) STATE.kpis.highrisk++;
+    addEventRow(ev, user, riskNow);
+  }
+
+  // ── Drift feature integrity slightly ─────────────────────
+  FEATURES.forEach(f => {
+    const delta = rand(-0.3, 0.3);
+    STATE.featureIntegrity[f.id] = clamp(STATE.featureIntegrity[f.id] + delta, 82, 99.9);
+  });
+
+  // ── Drift sessions ────────────────────────────────────────
+  STATE.sessions.forEach(s => {
+    if (suspiciousIds.has(s.id)) {
+      s.risk = clamp(s.risk + rand(-0.02, 0.05), 0.62, 0.98);
+      s.ema  = clamp(s.ema  + rand(-0.01, 0.04), 0.48, 0.95);
+    } else {
+      s.risk = clamp(s.risk + rand(-0.03, 0.02), 0.01, 0.42);
+      s.ema  = clamp(s.ema  + rand(-0.02, 0.02), 0.01, 0.35);
+    }
+    if (s.risk > 0.70) s.state = 'LOCKED';
+    else if (s.risk > 0.55) s.state = 'CHALLENGED';
+    else if (s.risk > 0.30) s.state = 'MONITORING';
+    else s.state = 'ACTIVE';
+  });
+
+  // ── Update global threat level ────────────────────────────
+  const avgRisk = STATE.riskHistory.slice(-10).reduce((a,b)=>a+b,0)/10;
+  const tl = avgRisk > 0.55 ? {label:'HIGH', cls:'tl-high'} :
+             avgRisk > 0.30 ? {label:'MODERATE', cls:'tl-medium'} :
+                              {label:'LOW', cls:'tl-low'};
+  document.getElementById('global-tl-label').textContent = tl.label;
+  const dot = document.getElementById('global-tl-dot');
+  dot.className = 'tl-dot ' + tl.cls;
+
+  // ── Update compliance slightly ────────────────────────────
+  COMPLIANCE_ITEMS.forEach(c => {
+    STATE.complianceScores[c.id] = clamp(STATE.complianceScores[c.id] + rand(-0.05,0.05), 88,100);
+  });
+
+  renderAll();
+  updateSidebarBadges();
+  updateClock();
+}
+
+// ── STREAM ────────────────────────────────────────────────
+function addStreamItem(ev, user, risk) {
+  STATE.streamItems.unshift({ ts: tsNow(), user, ev, risk });
+  if (STATE.streamItems.length > 12) STATE.streamItems.pop();
+  const list = document.getElementById('stream-list');
+  list.innerHTML = '';
+  STATE.streamItems.slice(0,8).forEach(item => {
+    const rc = riskColor(item.risk);
+    const rw = Math.round(item.risk*100);
+    list.innerHTML += `<div class="stream-row">
+      <span class="stream-time">${item.ts}</span>
+      <span class="stream-user">${item.user}</span>
+      <span class="stream-event">${item.ev.t.replace(/_/g,' ')}</span>
+      <span class="stream-score" style="color:${rc}">${rw}%</span>
+      <div class="stream-bar"><div class="s-bar-track"><div class="s-bar-fill" style="width:${rw}%;background:${rc}"></div></div></div>
+    </div>`;
+  });
+}
+
+// ── EVENTS TABLE ──────────────────────────────────────────
+const eventsBuffer = [];
+function addEventRow(ev, user, risk) {
+  eventsBuffer.unshift({ ts: tsNow(), user, ev, risk });
+  if (eventsBuffer.length > 60) eventsBuffer.pop();
+  renderEventsTable();
+}
+function renderEventsTable() {
+  const tbody = document.getElementById('events-tbody');
+  if (!tbody) return;
+  const rows = eventsBuffer.slice(0,10).map(e => `
+    <tr>
+      <td style="color:var(--muted)">${e.ts}</td>
+      <td>${e.user}</td>
+      <td>${e.ev.msg}</td>
+      <td class="risk-score-cell" style="color:${riskColor(e.risk)}">${fmtRisk(e.risk)}</td>
+      <td><span class="ev-pill ${e.ev.p}">${e.ev.t}</span></td>
+    </tr>`).join('');
+  tbody.innerHTML = rows;
+}
+
+// ── SESSIONS TABLE ────────────────────────────────────────
+function renderSessionsTable() {
+  const tbody = document.getElementById('sessions-tbody');
+  if (!tbody) return;
+  const stateColors = { ACTIVE:'var(--green)', MONITORING:'var(--amber)', CHALLENGED:'var(--red)', LOCKED:'var(--red2)' };
+  tbody.innerHTML = STATE.sessions.map(s => {
+    const dur = Math.floor((Date.now() - s.startTs)/1000);
+    const hh = Math.floor(dur/3600), mm = Math.floor((dur%3600)/60), ss = dur%60;
+    const durStr = `${hh?hh+'h ':''}${mm}m ${ss}s`;
+    return `<tr>
+      <td style="color:var(--dim);font-size:10px">${s.id}</td>
+      <td><span style="color:${s.color}">${s.user}</span></td>
+      <td style="color:var(--muted)">${s.device}</td>
+      <td style="color:var(--dim);font-size:10px">${s.ip}</td>
+      <td style="color:var(--muted)">${durStr}</td>
+      <td style="color:${riskColor(s.risk)};font-weight:700">${fmtRisk(s.risk)}</td>
+      <td style="color:${stateColors[s.state]||'var(--muted)'};font-size:10px">${s.state}</td>
+      <td style="color:var(--muted)">${fmtRisk(s.ema)}</td>
+      <td><button class="ack-btn" onclick="lockSession('${s.id}')">Lock</button></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('sess-count-label').textContent = STATE.sessions.length + ' sessions monitored';
+}
+
+function lockSession(id) {
+  const s = STATE.sessions.find(x => x.id === id);
+  if (s) { s.state = 'LOCKED'; s.risk = Math.max(s.risk, 0.75); renderAll(); }
+}
+
+// ── ALERTS PANEL ──────────────────────────────────────────
+function renderAlertsPanel() {
+  const panel = document.getElementById('alerts-panel');
+  if (!panel) return;
+  const active = STATE.alerts.filter(a => !a.acked);
+  document.getElementById('alert-count-label').textContent = active.length + ' active alerts';
+
+  const iconMap = { success:'✓', info:'ℹ', warning:'⚠', danger:'✕', critical:'⚡' };
+  const bgMap   = { success:'rgba(34,197,94,0.1)', info:'rgba(59,130,246,0.1)',
+                    warning:'rgba(245,158,11,0.1)', danger:'rgba(239,68,68,0.1)', critical:'rgba(168,85,247,0.1)' };
+  const clrMap  = { success:'var(--green)', info:'var(--accent)', warning:'var(--amber)', danger:'var(--red)', critical:'var(--purple)' };
+
+  panel.innerHTML = (STATE.alerts.length === 0 ? '<div style="padding:24px;text-align:center;color:var(--muted)">No alerts</div>' : '') +
+    STATE.alerts.map((a,i) => `
+    <div class="alert-item" id="al-${a.id}" style="${a.acked?'opacity:0.4':''}">
+      <div class="alert-icon" style="background:${bgMap[a.severity]};color:${clrMap[a.severity]}">${iconMap[a.severity]||'!'}</div>
+      <div class="alert-content">
+        <div class="alert-title" style="color:${clrMap[a.severity]}">${a.type.replace(/_/g,' ')}</div>
+        <div class="alert-detail">${a.msg} — User: <strong>${a.user}</strong> — IP: ${a.ip}</div>
+        <div class="alert-meta">${new Date(a.ts).toLocaleString()}</div>
+      </div>
+      <div class="alert-actions">
+        <span class="ev-pill ${a.severity}">${a.severity.toUpperCase()}</span>
+        ${a.acked ? '<span style="font-size:10px;color:var(--dim)">ACK\'d</span>' :
+          `<button class="ack-btn" onclick="ackAlert('${a.id}')">Acknowledge</button>`}
+      </div>
+    </div>`).join('');
+}
+
+function ackAlert(id) {
+  const a = STATE.alerts.find(x => x.id === id);
+  if (a) { a.acked = true; STATE.alertCount = Math.max(0, STATE.alertCount-1); renderAlertsPanel(); updateSidebarBadges(); }
+}
+function acknowledgeAll() {
+  STATE.alerts.forEach(a => a.acked = true);
+  STATE.alertCount = 0;
+  renderAlertsPanel(); updateSidebarBadges();
+}
+
+// ── SECURITY FEATURES GRID ────────────────────────────────
+function renderSecurityGrid() {
+  const grid = document.getElementById('feature-grid');
+  if (!grid) return;
+  grid.innerHTML = FEATURES.map(f => {
+    const pct = STATE.featureIntegrity[f.id] || 95;
+    const color = pct > 95 ? 'var(--green2)' : pct > 88 ? 'var(--amber2)' : 'var(--red2)';
+    const status = pct > 95 ? 'OPERATIONAL' : pct > 88 ? 'DEGRADED' : 'IMPAIRED';
+    const statusColor = pct > 95 ? 'var(--green)' : pct > 88 ? 'var(--amber)' : 'var(--red)';
+    return `<div class="feature-card">
+      <div class="feat-icon" style="color:${color}">${f.icon}</div>
+      <div class="feat-body">
+        <div class="feat-name">${f.name}</div>
+        <div class="feat-status" style="color:${statusColor}">${status} · ${f.desc}</div>
+      </div>
+      <div class="feat-pct" style="color:${color}">${pct.toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+}
+
+// ── INTEGRITY LIST ────────────────────────────────────────
+function renderIntegrityList() {
+  const list = document.getElementById('integrity-list');
+  if (!list) return;
+  const items = [
+    { k:'keystroke', l:'Keystroke (LSTM-AE)', v: 100 - STATE.riskHistory.slice(-5).reduce((a,b)=>a+b,0)/5*20 },
+    { k:'swipe',     l:'SwipeFormer',          v: STATE.featureIntegrity.adv || 95 },
+    { k:'ocsvm',     l:'OC-SVM',               v: STATE.featureIntegrity.bind || 93 },
+    { k:'zscore',    l:'Z-Score Detector',     v: STATE.featureIntegrity.hash || 97 },
+    { k:'ema',       l:'EMA Baseline',         v: STATE.featureIntegrity.ema  || 91 },
+  ];
+  list.innerHTML = items.map(item => {
+    const pct = clamp(item.v, 70, 100);
+    const color = pct > 92 ? '#22c55e' : pct > 85 ? '#f59e0b' : '#ef4444';
+    return `<div class="integrity-item">
+      <div class="integrity-row">
+        <div class="integrity-name" style="font-size:11px">${item.l}</div>
+        <div class="integrity-pct" style="color:${color}">${pct.toFixed(1)}%</div>
+      </div>
+      <div class="int-bar-track">
+        <div class="int-bar-fill" style="width:${pct}%;background:${color}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── RISK GAUGE ────────────────────────────────────────────
+function renderRiskGauge() {
+  const recent = STATE.riskHistory.slice(-5).reduce((a,b)=>a+b,0)/5;
+  const pct    = clamp(recent, 0, 1);
+  const arc    = document.getElementById('gauge-arc');
+  const text   = document.getElementById('gauge-text');
+  const label  = document.getElementById('gauge-label');
+  if (!arc) return;
+  // Arc goes from 20,80 to 140,80 — total arc length ~188.5
+  const total    = 188.5;
+  const dashOff  = total - (total * pct);
+  const color    = pct > 0.65 ? '#ef4444' : pct > 0.30 ? '#f59e0b' : '#22c55e';
+  arc.style.stroke = color;
+  arc.style.strokeDashoffset = dashOff;
+  text.textContent = Math.round(pct*100) + '%';
+  text.style.fill  = color;
+  label.textContent = pct > 0.65 ? 'HIGH RISK' : pct > 0.30 ? 'ELEVATED' : 'NORMAL';
+}
+
+// ── KPI CARDS ─────────────────────────────────────────────
+function renderKPIs() {
+  const fmt = (id, val, delta, deltaClass) => {
+    const el = document.getElementById('kpi-'+id);
+    if (el) el.textContent = val;
+    const de = document.getElementById('kpi-'+id+'-d');
+    if (de) { de.textContent = delta; de.className = 'kpi-delta ' + deltaClass; }
+  };
+  STATE.kpis.logins += randInt(0,1);
+  fmt('sessions', STATE.sessions.length, '↑ live', 'up');
+  fmt('logins',   STATE.kpis.logins, '+' + randInt(1,5) + ' in last 5m', 'up');
+  fmt('threats',  STATE.kpis.threats, 'since session start', '');
+  fmt('highrisk', STATE.kpis.highrisk, 'flagged this session', 'down');
+  fmt('accuracy', STATE.kpis.accuracy + '%', '↑ +0.1% from yesterday', 'up');
+  document.getElementById('overview-ts').textContent = 'Last updated ' + tsNow();
+}
+
+// ── SESSIONS SIDEBAR ──────────────────────────────────────
+function renderSessionsPanel() {
+  const list = document.getElementById('session-list');
+  if (!list) return;
+  list.innerHTML = STATE.sessions.slice(0,6).map(s => {
+    const rc   = riskColor(s.risk);
+    const state= s.state;
+    const sc   = state === 'ACTIVE' ? 'var(--green)' : state === 'MONITORING' ? 'var(--amber)' : 'var(--red)';
+    return `<div class="session-item">
+      <div class="sess-avatar" style="background:${s.color}22;color:${s.color}">${s.user[0].toUpperCase()}</div>
+      <div style="flex:1;min-width:0">
+        <div class="sess-name">${s.user}</div>
+        <div class="sess-meta">${s.device} · ${s.ip}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="sess-risk" style="color:${rc}">${fmtRisk(s.risk)}</div>
+        <div class="sess-state" style="color:${sc}">${state}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── COMPLIANCE PANEL ──────────────────────────────────────
+function renderCompliancePanel() {
+  const panel = document.getElementById('compliance-panel');
+  if (!panel) return;
+  const avg = COMPLIANCE_ITEMS.reduce((s,c) => s + STATE.complianceScores[c.id], 0) / COMPLIANCE_ITEMS.length;
+  const el  = document.getElementById('comp-score');
+  if (el) el.textContent = avg.toFixed(1) + '%';
+  const ai  = document.getElementById('audit-count');
+  if (ai) ai.textContent = STATE.auditCount + ' entries · chain verified';
+  STATE.auditCount += randInt(0,2);
+
+  panel.innerHTML = COMPLIANCE_ITEMS.map(c => {
+    const sc = STATE.complianceScores[c.id] || 95;
+    const ok = sc >= 92;
+    const color = ok ? 'var(--green)' : 'var(--amber)';
+    return `<div class="compliance-item">
+      <div class="comp-check ${ok?'pass':'warn'}">${ok?'✓':'!'}</div>
+      <div style="flex:1">
+        <div class="comp-name">${c.name}</div>
+        <div class="comp-detail">${c.detail}</div>
+      </div>
+      <div class="comp-score" style="color:${color}">${sc.toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+}
+
+// ── ANALYTICS PILLS ───────────────────────────────────────
+function renderAnalyticsPills() {
+  const pills = document.getElementById('analytics-pills');
+  if (!pills) return;
+  const avgRisk   = STATE.riskHistory.slice(-10).reduce((a,b)=>a+b,0)/10;
+  const avgDwell  = STATE.dwellHistory.length ? STATE.dwellHistory.reduce((a,b)=>a+b,0)/STATE.dwellHistory.length : 92;
+  const avgFlight = STATE.flightHistory.length ? STATE.flightHistory.reduce((a,b)=>a+b,0)/STATE.flightHistory.length : 130;
+  pills.innerHTML = `
+    <div class="stat-pill blue"><div class="pill-dot" style="background:var(--accent)"></div>Avg Risk: ${(avgRisk*100).toFixed(1)}%</div>
+    <div class="stat-pill green"><div class="pill-dot" style="background:var(--green)"></div>Avg Dwell: ${avgDwell.toFixed(0)}ms</div>
+    <div class="stat-pill amber"><div class="pill-dot" style="background:var(--amber)"></div>Avg Flight: ${avgFlight.toFixed(0)}ms</div>
+    <div class="stat-pill purple"><div class="pill-dot" style="background:var(--purple)"></div>LSTM τ: ${(STATE.aeHistory.length ? STATE.aeHistory.reduce((a,b)=>a+b,0)/STATE.aeHistory.length : 0.05).toFixed(4)}</div>
+    <div class="stat-pill red"><div class="pill-dot" style="background:var(--red)"></div>Anomalies: ${STATE.kpis.threats}</div>
+  `;
+}
+
+// ── SIDEBAR BADGES ────────────────────────────────────────
+function updateSidebarBadges() {
+  const ac = STATE.alerts.filter(a=>!a.acked).length;
+  document.getElementById('sb-alert-count').textContent = ac;
+  document.getElementById('sb-alert-count').style.background = ac > 5 ? 'var(--red)' : 'var(--amber)';
+  document.getElementById('sb-sess-count').textContent = STATE.sessions.length;
+}
+
+// ── CLOCK ─────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB',{hour12:false});
+}
+
+// ── MASTER RENDER ─────────────────────────────────────────
+function renderAll() {
+  renderKPIs();
+  renderRiskGauge();
+  renderIntegrityList();
+  renderSessionsPanel();
+  renderEventsTable();
+  renderSessionsTable();
+  renderAlertsPanel();
+  renderSecurityGrid();
+  renderCompliancePanel();
+  renderAnalyticsPills();
+  updateCharts();
+}
+
+function forceRefresh() {
+  const btn = document.getElementById('refresh-btn');
+  btn.textContent = '↻ Refreshing…';
+  setTimeout(() => { btn.textContent = '↺ Refresh'; renderAll(); }, 600);
+}
+
+function exportReport() {
+  alert('Report exported: heimdall_report_' + Date.now() + '.json\n(Simulated — connect to real API for production export)');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CHARTS
+// ═══════════════════════════════════════════════════════════
+
+Chart.defaults.color = '#6b7ca8';
+Chart.defaults.borderColor = '#1a2440';
+Chart.defaults.font.family = "'JetBrains Mono', monospace";
+Chart.defaults.font.size   = 10;
+
+function initCharts() {
+  // ── Risk timeline ────────────────────────────────────────
+  STATE.charts.riskTimeline = new Chart(document.getElementById('risk-timeline-chart'), {
+    type: 'line',
+    data: {
+      labels: Array(60).fill(''),
+      datasets: [{
+        data: STATE.riskHistory,
+        borderColor: ctx => {
+          const c = ctx.chart.ctx;
+          const g = c.createLinearGradient(0,0,ctx.chart.width,0);
+          g.addColorStop(0,'#22c55e'); g.addColorStop(0.5,'#f59e0b'); g.addColorStop(1,'#ef4444');
+          return g;
+        },
+        borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0,
+        backgroundColor: 'rgba(59,130,246,0.04)',
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{duration:400},
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},
+      scales:{
+        x:{display:false},
+        y:{min:0,max:1,grid:{color:'#1a2440'},ticks:{callback:v=>(v*100).toFixed(0)+'%',maxTicksLimit:4}}
+      }
+    }
+  });
+
+  // ── Detection donut ──────────────────────────────────────
+  const donutData = [
+    { label:'Normal',    count: randInt(150,250), color:'#22c55e' },
+    { label:'Monitored', count: randInt(20,50),   color:'#f59e0b' },
+    { label:'Challenged',count: randInt(5,15),    color:'#ef4444' },
+    { label:'Insider',   count: randInt(1,5),     color:'#a855f7' },
+    { label:'Bot/GAN',   count: randInt(2,8),     color:'#06b6d4' },
+  ];
+  STATE.donutData = donutData;
+  STATE.charts.donut = new Chart(document.getElementById('detection-donut'), {
+    type: 'doughnut',
+    data: {
+      labels: donutData.map(d=>d.label),
+      datasets:[{ data: donutData.map(d=>d.count), backgroundColor: donutData.map(d=>d.color+'cc'), borderWidth:0, hoverOffset:6 }]
+    },
+    options: {
+      responsive:false, animation:{duration:400},
+      plugins:{legend:{display:false},tooltip:{enabled:true}}
+    }
+  });
+  // Donut legend
+  document.getElementById('donut-legend').innerHTML = donutData.map(d=>`
+    <div class="donut-legend-item">
+      <div class="dl-swatch" style="background:${d.color}"></div>
+      <span class="dl-name">${d.label}</span>
+      <span class="dl-count" id="donut-${d.label.toLowerCase()}">${d.count}</span>
+    </div>`).join('');
+
+  // ── Dwell histogram ──────────────────────────────────────
+  const dwellBins = 16;
+  STATE.charts.dwell = new Chart(document.getElementById('dwell-chart'), {
+    type: 'bar',
+    data: {
+      labels: Array(dwellBins).fill('').map((_,i)=>50+i*15+'ms'),
+      datasets:[{ data: Array(dwellBins).fill(0), backgroundColor:'rgba(59,130,246,0.6)', borderWidth:0, borderRadius:2 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:false}},
+      scales:{x:{display:true,ticks:{maxTicksLimit:6}},y:{display:true,ticks:{maxTicksLimit:4}}}
+    }
+  });
+
+  // ── Flight histogram ─────────────────────────────────────
+  STATE.charts.flight = new Chart(document.getElementById('flight-chart'), {
+    type: 'bar',
+    data: {
+      labels: Array(dwellBins).fill('').map((_,i)=>80+i*20+'ms'),
+      datasets:[{ data: Array(dwellBins).fill(0), backgroundColor:'rgba(34,197,94,0.6)', borderWidth:0, borderRadius:2 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:false}},
+      scales:{x:{display:true,ticks:{maxTicksLimit:6}},y:{display:true,ticks:{maxTicksLimit:4}}}
+    }
+  });
+
+  // ── LSTM-AE error line ────────────────────────────────────
+  STATE.charts.ae = new Chart(document.getElementById('ae-chart'), {
+    type: 'line',
+    data: {
+      labels: Array(80).fill(''),
+      datasets:[
+        { label:'Recon Error', data: STATE.aeHistory, borderColor:'#a855f7', borderWidth:1.5, fill:false, tension:0.4, pointRadius:0 },
+        { label:'Threshold τ', data: Array(80).fill(0.08), borderColor:'#ef4444', borderWidth:1, borderDash:[4,4], fill:false, pointRadius:0 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:false}},
+      scales:{x:{display:false},y:{min:0,max:0.3,ticks:{maxTicksLimit:4}}}
+    }
+  });
+
+  // ── SVM score line ───────────────────────────────────────
+  STATE.charts.svm = new Chart(document.getElementById('svm-chart'), {
+    type: 'line',
+    data: {
+      labels: Array(80).fill(''),
+      datasets:[
+        { label:'SVM Score', data: STATE.svmHistory, borderColor:'#06b6d4', borderWidth:1.5, fill:true, tension:0.4, pointRadius:0, backgroundColor:'rgba(6,182,212,0.05)' },
+        { label:'Threshold', data: Array(80).fill(0.12), borderColor:'#ef4444', borderWidth:1, borderDash:[4,4], fill:false, pointRadius:0 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:false}},
+      scales:{x:{display:false},y:{min:0,max:0.4,ticks:{maxTicksLimit:4}}}
+    }
+  });
+
+  // ── Fusion multi-line ─────────────────────────────────────
+  const fusionDatasets = [
+    { label:'Z-Score',  data:[], borderColor:'#3b82f6',  borderWidth:1.5, fill:false, tension:0.4, pointRadius:0 },
+    { label:'LSTM-AE',  data:[], borderColor:'#a855f7',  borderWidth:1.5, fill:false, tension:0.4, pointRadius:0 },
+    { label:'OC-SVM',   data:[], borderColor:'#06b6d4',  borderWidth:1.5, fill:false, tension:0.4, pointRadius:0 },
+    { label:'Fused R',  data:[], borderColor:'#f59e0b',  borderWidth:2.5, fill:true, tension:0.4, pointRadius:0,  backgroundColor:'rgba(245,158,11,0.05)' },
+  ];
+  STATE.fusionDatasets = fusionDatasets;
+  STATE.charts.fusion = new Chart(document.getElementById('fusion-chart'), {
+    type: 'line',
+    data: { labels: Array(60).fill(''), datasets: fusionDatasets },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:true, position:'top', labels:{boxWidth:10,padding:12}}},
+      scales:{x:{display:false},y:{min:0,max:1,ticks:{callback:v=>(v*100)+'%',maxTicksLimit:4}}}
+    }
+  });
+
+  // ── Compliance radar ──────────────────────────────────────
+  STATE.charts.compRadar = new Chart(document.getElementById('comp-radar-chart'), {
+    type: 'radar',
+    data: {
+      labels: COMPLIANCE_ITEMS.map(c => c.id.toUpperCase()),
+      datasets:[{
+        data: COMPLIANCE_ITEMS.map(c => STATE.complianceScores[c.id] || 95),
+        backgroundColor:'rgba(34,197,94,0.1)', borderColor:'#22c55e',
+        borderWidth:1.5, pointBackgroundColor:'#22c55e', pointRadius:3,
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{duration:400},
+      plugins:{legend:{display:false}},
+      scales:{r:{min:80,max:100,ticks:{stepSize:5,color:'#3a4870',backdropColor:'transparent'},grid:{color:'#1a2440'},pointLabels:{font:{size:9},color:'#6b7ca8'}}}
+    }
+  });
+}
+
+function updateCharts() {
+  if (!STATE.charts.riskTimeline) return;
+
+  // Risk timeline
+  STATE.charts.riskTimeline.data.datasets[0].data = [...STATE.riskHistory];
+  STATE.charts.riskTimeline.update('none');
+
+  // Dwell histogram
+  if (STATE.dwellHistory.length > 4) {
+    const bins = 16, minD=50, maxD=290, bw=(maxD-minD)/bins;
+    const hist = Array(bins).fill(0);
+    STATE.dwellHistory.forEach(v => {
+      const b = clamp(Math.floor((v-minD)/bw), 0, bins-1);
+      hist[b]++;
+    });
+    STATE.charts.dwell.data.datasets[0].data = hist;
+    STATE.charts.dwell.update('none');
+  }
+
+  // Flight histogram
+  if (STATE.flightHistory.length > 4) {
+    const bins = 16, minF=80, maxF=400, bw=(maxF-minF)/bins;
+    const hist = Array(bins).fill(0);
+    STATE.flightHistory.forEach(v => {
+      const b = clamp(Math.floor((v-minF)/bw), 0, bins-1);
+      hist[b]++;
+    });
+    STATE.charts.flight.data.datasets[0].data = hist;
+    STATE.charts.flight.update('none');
+  }
+
+  // LSTM-AE
+  STATE.charts.ae.data.datasets[0].data = [...STATE.aeHistory];
+  STATE.charts.ae.data.datasets[1].data = Array(STATE.aeHistory.length).fill(0.08);
+  STATE.charts.ae.update('none');
+
+  // SVM
+  STATE.charts.svm.data.datasets[0].data = [...STATE.svmHistory];
+  STATE.charts.svm.data.datasets[1].data = Array(STATE.svmHistory.length).fill(0.12);
+  STATE.charts.svm.update('none');
+
+  // Fusion
+  const n = STATE.riskHistory.length;
+  STATE.charts.fusion.data.datasets[0].data = STATE.riskHistory.map(v => clamp(v*0.9+rand(-0.03,0.03),0,1));
+  STATE.charts.fusion.data.datasets[1].data = STATE.aeHistory.slice(-n).map(v => clamp(v*6+rand(-0.02,0.02),0,1));
+  STATE.charts.fusion.data.datasets[2].data = STATE.svmHistory.slice(-n).map(v => clamp(v*5+rand(-0.02,0.02),0,1));
+  STATE.charts.fusion.data.datasets[3].data = [...STATE.fusionHistory];
+  STATE.charts.fusion.data.labels = Array(n).fill('');
+  STATE.charts.fusion.update('none');
+
+  // Compliance radar
+  STATE.charts.compRadar.data.datasets[0].data = COMPLIANCE_ITEMS.map(c => STATE.complianceScores[c.id] || 95);
+  STATE.charts.compRadar.update('none');
+
+  // Donut — add small variance
+  if (STATE.donutData) {
+    STATE.donutData.forEach(d => { if (Math.random() > 0.7) d.count += randInt(0,1); });
+    STATE.charts.donut.data.datasets[0].data = STATE.donutData.map(d=>d.count);
+    STATE.charts.donut.update('none');
+    STATE.donutData.forEach(d => {
+      const el = document.getElementById('donut-' + d.label.toLowerCase());
+      if (el) el.textContent = d.count;
+    });
+  }
+}
+
+// ── INIT CLOCK & OTP HINT ─────────────────────────────────
+setInterval(updateClock, 1000);
+
+// Generate a fake TOTP code for demo convenience
+function genFakeOTP() {
+  const d = new Date();
+  return String(Math.floor((d.getHours()*3600+d.getMinutes()*60+d.getSeconds())/30)%1000000).padStart(6,'0');
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('login-otp').value = genFakeOTP();
+  setInterval(() => {
+    if (!STATE.loggedIn) document.getElementById('login-otp').value = genFakeOTP();
+  }, 30000);
+});
+</script>
+</body>
+</html>

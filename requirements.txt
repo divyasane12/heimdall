@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+pydantic
+
+# Core scientific stack used across Phase 1-5 notebooks
+numpy
+scipy
+matplotlib
+scikit-learn
+torch
+
+# Notebook/runtime helpers
+jupyter
+notebook
+
+# Real-time keyboard capture used in Phase 3/4/5 realtime cells
+pynput

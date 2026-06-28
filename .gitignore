@@ -1,0 +1,25 @@
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local environments
+.env
+.env.*
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local editor/runtime data
+.cursor/
+.gradio/
+realtime_state/
+
+# Generated logs and run outputs
+*.log
+debug-*.log
+Heimdall_Output/

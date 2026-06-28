@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Heimdall Realtime Test</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background: #0f172a; color: #e2e8f0; }
+    .card { background: #111827; border: 1px solid #334155; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    input, button, textarea { background: #0b1220; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 8px; }
+    input { width: 220px; }
+    button { cursor: pointer; }
+    textarea { width: 100%; min-height: 120px; }
+    .ok { color: #22c55e; }
+    .warn { color: #f59e0b; }
+    .bad { color: #ef4444; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #334155; padding: 6px; text-align: left; }
+    code { background: #0b1220; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Heimdall Realtime Test Page</h1>
+  <p>Server: <code>http://127.0.0.1:8000</code></p>
+
+  <div class="card">
+    <div class="row">
+      <label>User ID <input id="userId" value="user_001"></label>
+      <label>Session ID <input id="sessionId" value="sess_web_001"></label>
+      <label><input type="checkbox" id="trusted"> trusted_signal</label>
+      <button id="healthBtn">Check Health</button>
+      <button id="profileBtn">Refresh Profile</button>
+      <button id="resetSessBtn">Reset Session Buffer</button>
+    </div>
+    <p id="healthOut">Health: -</p>
+    <pre id="profileOut">Profile: -</pre>
+  </div>
+
+  <div class="card">
+    <h3>Manual Keystroke Test</h3>
+    <p>Click in the box and type naturally. Each keydown/keyup is sent to backend.</p>
+    <textarea id="typingBox" placeholder="Type here to test realtime risk..."></textarea>
+    <div class="row" style="margin-top:10px;">
+      <button id="clearBtn">Clear</button>
+      <span>Last risk: <strong id="riskOut">-</strong></span>
+      <span>Status: <strong id="statusOut">-</strong></span>
+      <span>Updated: <strong id="updatedOut">-</strong></span>
+      <span>Scored windows: <strong id="scoredCount">0</strong></span>
+      <span>Profile updates: <strong id="updateCount">0</strong></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Recent Responses</h3>
+    <table>
+      <thead><tr><th>Time</th><th>Event</th><th>Risk</th><th>Updated</th><th>Status</th></tr></thead>
+      <tbody id="logBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+    const state = { scored: 0, updates: 0 };
+
+    function nowMs() { return Date.now(); }
+    function nowTime() { return new Date().toLocaleTimeString(); }
+    function userId() { return document.getElementById("userId").value.trim() || "user_001"; }
+    function sessionId() { return document.getElementById("sessionId").value.trim() || "sess_web_001"; }
+    function trusted() { return document.getElementById("trusted").checked; }
+
+    async function postEvent(eventType, key) {
+      const payload = {
+        user_id: userId(),
+        session_id: sessionId(),
+        event_type: eventType,
+        key: key || "",
+        ts: nowMs(),
+        trusted_signal: trusted()
+      };
+      const res = await fetch(`${API}/event`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    function addLogRow(ev, res) {
+      const tb = document.getElementById("logBody");
+      const tr = document.createElement("tr");
+      const risk = res.risk == null ? "-" : Number(res.risk).toFixed(4);
+      tr.innerHTML = `<td>${nowTime()}</td><td>${ev}</td><td>${risk}</td><td>${res.updated}</td><td>${res.status}</td>`;
+      tb.prepend(tr);
+      while (tb.children.length > 20) tb.removeChild(tb.lastChild);
+    }
+
+    function renderLive(res) {
+      document.getElementById("riskOut").textContent = res.risk == null ? "-" : Number(res.risk).toFixed(4);
+      document.getElementById("statusOut").textContent = res.status;
+      document.getElementById("updatedOut").textContent = String(res.updated);
+      if (res.status === "scored") {
+        state.scored += 1;
+        if (res.updated) state.updates += 1;
+      }
+      document.getElementById("scoredCount").textContent = String(state.scored);
+      document.getElementById("updateCount").textContent = String(state.updates);
+    }
+
+    async function refreshProfile() {
+      const res = await fetch(`${API}/profile/${encodeURIComponent(userId())}`);
+      const data = await res.json();
+      document.getElementById("profileOut").textContent = JSON.stringify(data, null, 2);
+    }
+
+    document.getElementById("typingBox").addEventListener("keydown", async (e) => {
+      try {
+        const res = await postEvent("keydown", e.key);
+        renderLive(res); addLogRow("keydown", res);
+      } catch (err) { console.error(err); }
+    });
+
+    document.getElementById("typingBox").addEventListener("keyup", async (e) => {
+      try {
+        const res = await postEvent("keyup", e.key);
+        renderLive(res); addLogRow("keyup", res);
+      } catch (err) { console.error(err); }
+    });
+
+    document.getElementById("clearBtn").onclick = () => { document.getElementById("typingBox").value = ""; };
+    document.getElementById("profileBtn").onclick = () => refreshProfile().catch(console.error);
+    document.getElementById("resetSessBtn").onclick = async () => {
+      await fetch(`${API}/session/${encodeURIComponent(sessionId())}/reset`, { method: "POST" });
+      state.scored = 0; state.updates = 0;
+      document.getElementById("scoredCount").textContent = "0";
+      document.getElementById("updateCount").textContent = "0";
+    };
+    document.getElementById("healthBtn").onclick = async () => {
+      try {
+        const res = await fetch(`${API}/health`);
+        const data = await res.json();
+        document.getElementById("healthOut").innerHTML = `Health: <span class="ok">${data.status}</span>`;
+      } catch {
+        document.getElementById("healthOut").innerHTML = `Health: <span class="bad">unreachable</span>`;
+      }
+    };
+
+    // Initial load
+    document.getElementById("healthBtn").click();
+    refreshProfile().catch(() => {});
+  </script>
+</body>
+</html>
+
